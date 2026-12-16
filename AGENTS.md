@@ -53,7 +53,8 @@ issues unless asked. Prefer reads.
 
 **The running daemon writes to Linear on the user's behalf** (since the
 two-way task sync): adding a task creates an issue, ticking moves it to
-Done/Todo, removing ONE open task cancels it. Clearing the list never touches
+Done/Todo, the status picker moves it to Todo/In Progress/Done, removing ONE
+open task cancels it. Clearing the list never touches
 Linear — one command must never be able to cancel the whole board. That is the feature the user asked
 for, and it goes through `daemon/linear.js` only. `createServer()` builds no
 Linear client unless one is passed in — only the real entry point builds one

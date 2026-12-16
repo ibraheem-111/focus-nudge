@@ -35,6 +35,14 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
 .tasks { display: flex; flex-direction: column; gap: 0.4rem; margin: 1rem 0; }
 .task { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; }
 .task.done span { color: var(--muted); text-decoration: line-through; }
+.task.in-progress > span:first-of-type::before { content: '● '; color: var(--accent); }
+.task-status {
+  margin-left: auto; font: inherit; font-size: 0.75rem; color: var(--muted);
+  background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.25rem;
+}
+.task.in-progress .task-status { color: var(--accent); border-color: var(--accent); }
+.task-status option { background: var(--panel); color: var(--ink); }
+.task-status + .task-remove { margin-left: 0; }
 .task-remove {
   margin-left: auto; background: none; border: 0; color: var(--muted);
   cursor: pointer; font-size: 1rem; line-height: 1;

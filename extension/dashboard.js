@@ -48,6 +48,7 @@ function render(view, down) {
   renderTasks(el('tasks'), view.tasks, {
     onToggle: async id => render(await refreshWith(task('toggle', { id })), false),
     onRemove: async id => render(await refreshWith(task('remove', { id })), false),
+    onStatus: async (id, status) => render(await refreshWith(task('status', { id, status })), false),
   })
 
   el('pause').textContent = view.paused ? 'Resume' : 'Pause'

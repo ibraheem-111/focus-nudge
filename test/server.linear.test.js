@@ -35,6 +35,8 @@ async function fakeFetch(url, init) {
   }
   if (query.includes('issueUpdate')) {
     fake.updates.push([variables.id, variables.stateId])
+    const types = { 's-todo': 'unstarted', 's-prog': 'started', 's-done': 'completed', 's-cancel': 'canceled' }
+    if (fake.byId[variables.id]) fake.byId[variables.id].state = { type: types[variables.stateId], name: variables.stateId }
     return ok({ issueUpdate: { success: true } })
   }
   if (query.includes('active:')) {
@@ -47,7 +49,8 @@ async function fakeFetch(url, init) {
   }
   if (query.includes('states {')) {
     return ok({ team: { states: { nodes: [
-      { id: 's-todo', name: 'Todo', type: 'unstarted' }, { id: 's-done', name: 'Done', type: 'completed' },
+      { id: 's-todo', name: 'Todo', type: 'unstarted' }, { id: 's-prog', name: 'In Progress', type: 'started' },
+      { id: 's-done', name: 'Done', type: 'completed' },
       { id: 's-cancel', name: 'Canceled', type: 'canceled' },
     ] } } })
   }
@@ -148,6 +151,25 @@ test('ticking a linked task moves the issue to Done and back', async () => {
   await handle.linearIdle()
   const issue = fake.created[0].id
   assert.deepEqual(fake.updates, [[issue, 's-done'], [issue, 's-todo']])
+})
+
+test('the status picker moves the issue to In Progress, and the next sync keeps it there', async () => {
+  const v = await post('/tasks', { action: 'add', text: 'start me' })
+  await handle.linearIdle()
+  const after = await post('/tasks', { action: 'status', id: v.tasks[0].id, status: 'in_progress' })
+  assert.equal(after.tasks[0].inProgress, true)
+  await handle.linearIdle()
+  assert.deepEqual(fake.updates, [[fake.created[0].id, 's-prog']])
+  await handle.linearSync()
+  assert.equal((await state()).tasks[0].inProgress, true)
+})
+
+test('a ticket started in Linear shows as in progress after a sync', async () => {
+  const v = await post('/tasks', { action: 'add', text: 'started elsewhere' })
+  await handle.linearIdle()
+  fake.byId[fake.created[0].id].state = { type: 'started', name: 'In Progress' }
+  await handle.linearSync()
+  assert.equal((await state()).tasks.find(t => t.id === v.tasks[0].id).inProgress, true)
 })
 
 test('removing a linked task cancels its issue in Linear', async () => {

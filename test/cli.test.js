@@ -130,6 +130,24 @@ test('task add then task done by id still works end to end', async () => {
   assert.match(done.stdout, new RegExp(`\\[x\\] ${id}  write the regression test`))
 })
 
+test('task start marks a task in progress, shown as [>], and task stop puts it back', async () => {
+  const added = await focus('task', 'try the status picker')
+  const id = added.stdout.match(/\[ \] (\d+)  try the status picker/)[1]
+  const started = await focus('task', 'start', id)
+  assert.equal(started.code, 0, `stderr: ${started.stderr}`)
+  assert.match(started.stdout, new RegExp(`\\[>\\] ${id}  try the status picker`))
+  const stopped = await focus('task', 'stop', id)
+  assert.match(stopped.stdout, new RegExp(`\\[ \\] ${id}  try the status picker`))
+})
+
+test('task start and stop with no id are usage errors', async () => {
+  for (const sub of ['start', 'stop']) {
+    const { code, stderr } = await focus('task', sub)
+    assert.notEqual(code, 0)
+    assert.match(stderr, /needs a task id/)
+  }
+})
+
 test('an unknown task id is reported rather than passing silently', async () => {
   // A well-formed id that matches nothing is still a no-op in the daemon, but the
   // user asked about a specific task, so the CLI must not imply it ticked it off.

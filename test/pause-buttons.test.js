@@ -28,3 +28,10 @@ for (const page of ['popup', 'dashboard', 'interstitial']) {
     assert.match(js, /task\('clearDone'\)/)
   })
 }
+
+// The status picker is offered wherever tasks are listed.
+for (const page of ['popup', 'dashboard', 'interstitial']) {
+  test(`${page} wires the task status picker to the daemon`, () => {
+    assert.match(read(`${page}.js`), /onStatus:\s*async \(id, status\)[\s\S]{0,80}task\('status', \{ id, status \}\)/)
+  })
+}

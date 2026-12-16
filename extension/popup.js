@@ -57,6 +57,7 @@ function render(view) {
   renderTasks(el('tasks'), view.tasks, {
     onToggle: async id => render(await act(task('toggle', { id }))),
     onRemove: async id => render(await act(task('remove', { id }))),
+    onStatus: async (id, status) => render(await act(task('status', { id, status }))),
   })
 
   el('queue-line').textContent = view.queueDepth

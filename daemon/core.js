@@ -278,10 +278,22 @@ export function reduce(state, action, now, config) {
       return {
         state: {
           ...state,
-          tasks: state.tasks.map(t => (t.id === action.id ? { ...t, done } : t)),
+          tasks: state.tasks.map(t => (t.id === action.id ? { ...t, done, inProgress: false, statusAt: now } : t)),
         },
         effects,
       }
+    }
+
+    // Todo / In Progress / Done, from the status picker. Done is the same tick
+    // TASK_TOGGLE makes; In Progress moves a linked ticket to In Progress.
+    case 'TASK_STATUS': {
+      const task = state.tasks.find(t => t.id === action.id)
+      if (!task || !TASK_STATUSES.has(action.status) || taskStatus(task) === action.status) return { state, effects }
+      const done = action.status === 'done'
+      if (done) effects.push({ type: 'log', event: 'task_done', data: { linear: Boolean(task.linear) } })
+      if (task.linear) effects.push({ type: 'linearSetStatus', issueId: task.linear.id, status: action.status })
+      const next = { ...task, done, inProgress: action.status === 'in_progress', statusAt: now }
+      return { state: { ...state, tasks: state.tasks.map(t => (t.id === action.id ? next : t)) }, effects }
     }
 
     case 'TASK_REMOVE': {
@@ -324,7 +336,14 @@ export function reduce(state, action, now, config) {
         const issue = t.linear && byId.get(t.linear.id)
         if (!issue) return t
         let next = t
-        if (CLOSED_TYPES.has(issue.stateType) && !t.done) { next = { ...next, done: true }; completed++ }
+        if (CLOSED_TYPES.has(issue.stateType) && !t.done) { next = { ...next, done: true, inProgress: false }; completed++ }
+        // Started or un-started in Linear. Never for a ticked task, and never from
+        // a fetch that began before the user last set this task's status.
+        const clickedSince = typeof t.statusAt === 'number' && typeof action.fetchedAt === 'number' && t.statusAt >= action.fetchedAt
+        if (!next.done && !clickedSince && ACTIVE_TYPES.has(issue.stateType)) {
+          const started = issue.stateType === 'started'
+          if (Boolean(next.inProgress) !== started) next = { ...next, inProgress: started }
+        }
         if (issue.title && issue.title !== t.text) next = { ...next, text: issue.title }
         if (next !== t) changed = true
         return next
@@ -345,7 +364,7 @@ export function reduce(state, action, now, config) {
         if (!ACTIVE_TYPES.has(issue.stateType)) continue
         linked.add(issue.id)
         tasks.push({
-          id: nextTaskId++, text: issue.title || issue.identifier, done: false, project: null,
+          id: nextTaskId++, text: issue.title || issue.identifier, done: false, inProgress: issue.stateType === 'started', project: null,
           linear: { id: issue.id, identifier: issue.identifier, url: issue.url }, linearPending: false,
         })
         added++
@@ -491,6 +510,8 @@ const CLOSED_TYPES = new Set(['completed', 'canceled', 'duplicate'])
 const PARKED_TYPES = new Set(['backlog', 'triage'])
 // The only states a ticket is pulled INTO this list from.
 const ACTIVE_TYPES = new Set(['unstarted', 'started'])
+const TASK_STATUSES = new Set(['todo', 'in_progress', 'done'])
+const taskStatus = t => (t.done ? 'done' : t.inProgress ? 'in_progress' : 'todo')
 
 function cleanLink(l) {
   if (!l || typeof l.id !== 'string' || !l.id) return null

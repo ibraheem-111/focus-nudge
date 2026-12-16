@@ -108,6 +108,10 @@ function render(view, down) {
       const v = await task('toggle', { id })
       if (!isDown(v)) render(v, false)
     },
+    onStatus: async (id, status) => {
+      const v = await task('status', { id, status })
+      if (!isDown(v)) render(v, false)
+    },
   })
 }
 

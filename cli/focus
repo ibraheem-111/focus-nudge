@@ -118,7 +118,7 @@ function printStatus(v) {
     console.log()
     for (const t of v.tasks) {
       const tag = t.linear?.identifier ? `  ${t.linear.identifier}` : t.linearPending ? '  (Linear pending)' : ''
-      console.log(`  ${t.done ? '[x]' : '[ ]'} ${t.id}  ${t.text}${tag}`)
+      console.log(`  ${t.done ? '[x]' : t.inProgress ? '[>]' : '[ ]'} ${t.id}  ${t.text}${tag}`)
     }
   }
   if (v.queueDepth) {
@@ -153,6 +153,9 @@ usage: focus [command]
                          file the Linear issue under a project; any unique
                          prefix of its name works, in any case
   task done <id>         tick one off (also: task toggle <id>)
+  task start <id>        mark one in progress, shown as [>] (moves its Linear
+                         issue to In Progress)
+  task stop <id>         put an in-progress task back to Todo
   task rm <id>           remove one (cancels its Linear issue if it is open)
   task clear             empty the list (ids restart at 1 once it is empty);
                          Linear is left untouched
@@ -239,6 +242,9 @@ switch (cmd) {
       const id = taskId(words[0], sub)
       const action = sub === 'done' || sub === 'toggle' ? 'toggle' : 'remove'
       printStatus(await call('POST', '/tasks', { action, id }))
+    } else if (sub === 'start' || sub === 'stop') {
+      const id = taskId(words[0], sub)
+      printStatus(await call('POST', '/tasks', { action: 'status', id, status: sub === 'start' ? 'in_progress' : 'todo' }))
     } else if (sub === 'clear') {
       // `task clear` empties everything; `task clear done` keeps what is open.
       const action = words[0] === 'done' ? 'clearDone' : 'clear'

@@ -117,6 +117,22 @@ test('setDone moves the issue to the completed state, and back to Todo', async (
   assert.equal(fetch.calls.filter(c => c.body.query.includes('states')).length, 1, 'state ids are cached')
 })
 
+test('setStatus moves the issue to In Progress, Done or Todo', async () => {
+  const fetch = fakeFetch(body =>
+    body.query.includes('states') ? STATES : { data: { issueUpdate: { success: true } } })
+  const linear = createLinear({ apiKey: KEY, teamId: TEAM, fetch })
+  for (const status of ['in_progress', 'done', 'todo']) await linear.setStatus('iss-1', status)
+  const updates = fetch.calls.filter(c => c.body.query.includes('issueUpdate'))
+  assert.deepEqual(updates.map(c => c.body.variables.stateId), ['s-prog', 's-done', 's-todo'])
+})
+
+test('setStatus refuses a status it does not know rather than guessing a state', async () => {
+  const fetch = fakeFetch(body =>
+    body.query.includes('states') ? STATES : { data: { issueUpdate: { success: true } } })
+  await assert.rejects(createLinear({ apiKey: KEY, teamId: TEAM, fetch }).setStatus('iss-1', 'backlog'))
+  assert.equal(fetch.calls.filter(c => c.body.query.includes('issueUpdate')).length, 0)
+})
+
 test('activeIssues returns active and linked issues, deduplicated', async () => {
   const issue = (id, type) => ({ id, identifier: `IBR-${id}`, url: `u/${id}`, title: `t${id}`, state: { type, name: type } })
   const fetch = fakeFetch(() => ({ data: {

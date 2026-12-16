@@ -72,8 +72,9 @@ export function createLinear({ apiKey, teamId, fetch = globalThis.fetch }) {
     const done = nodes.find(s => s.type === 'completed')
     const todo = nodes.find(s => s.type === 'unstarted' && s.name === 'Todo') ?? nodes.find(s => s.type === 'unstarted')
     const canceled = nodes.find(s => s.type === 'canceled')
+    const started = nodes.find(s => s.type === 'started' && s.name === 'In Progress') ?? nodes.find(s => s.type === 'started')
     if (!done || !todo || !canceled) throw new Error('linear: team has no completed, unstarted or canceled state')
-    stateIds = { done: done.id, todo: todo.id, canceled: canceled.id }
+    stateIds = { done: done.id, todo: todo.id, canceled: canceled.id, started: started?.id ?? null }
     return stateIds
   }
 
@@ -120,6 +121,15 @@ export function createLinear({ apiKey, teamId, fetch = globalThis.fetch }) {
     async setDone(issueId, done) {
       const ids = await resolveStates()
       await moveTo(issueId, done ? ids.done : ids.todo)
+    },
+
+    // The status picker: 'todo', 'in_progress' or 'done'. Anything else is a bug
+    // upstream, and moving a ticket to a guessed state would hide it.
+    async setStatus(issueId, status) {
+      const ids = await resolveStates()
+      const target = { todo: ids.todo, in_progress: ids.started, done: ids.done }[status]
+      if (!target) throw new Error(`linear: no state for status ${JSON.stringify(status)}`)
+      await moveTo(issueId, target)
     },
 
     // The task was removed in focus-nudge. Canceled, not deleted: it stays

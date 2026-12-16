@@ -51,6 +51,8 @@ click "Load unpacked", and select the `extension/` directory.
     focus task "fix the auth redirect"
     focus task route the board --project pcb   file its Linear issue under a project
     focus task done 3        tick one off (also: task toggle <id>)
+    focus task start 3       mark one in progress, shown as [>]
+    focus task stop 3        put it back to Todo
     focus task rm 3          remove one (cancels its Linear issue if it is still open)
     focus task clear         empty the list (ids restart at 1 once it is empty);
                              Linear is left untouched
@@ -86,6 +88,10 @@ micro-task list and the IBR team in Linear are kept in step:
 - adding a task creates a Linear issue, optionally under a project — pick one
   in the popup or dashboard, or `--project <prefix>` on the CLI;
 - ticking a task done moves its issue to Done, and unticking moves it back to Todo;
+- each task has a status picker (Todo / In progress / Done) in the popup,
+  dashboard and pause screen, or `task start` / `task stop` on the CLI. In
+  progress moves its issue to In Progress, and an issue started or put back to
+  Todo in Linear changes here within a minute;
 - removing one open task (`task rm` or the × button) cancels its issue.
   `task clear` and Clear done never touch Linear — they only empty the list,
   and the cleared issues are not pulled back in;

@@ -161,6 +161,7 @@ export function createServer(opts = {}) {
       else if (e.type === 'openUrls') openUrls(e.urls)
       else if (e.type === 'linearCreate') linearJob(() => createFor(e.taskId, e.text, e.projectId, e.issueId))
       else if (e.type === 'linearSetDone') linearJob(() => linear.setDone(e.issueId, e.done))
+      else if (e.type === 'linearSetStatus') linearJob(() => linear.setStatus(e.issueId, e.status))
       else if (e.type === 'linearCancel') linearJob(() => linear.cancel(e.issueId))
       else if (e.type === 'setSites') {
         config = mergeConfig({ ...config, sites: e.sites })
@@ -250,8 +251,11 @@ export function createServer(opts = {}) {
     }
     return linearJob(async () => {
       const linkedIds = state.tasks.filter(t => t.linear).map(t => t.linear.id)
+      // When the fetch began: a status the user set after this must not be undone
+      // by an answer that predates it.
+      const fetchedAt = Date.now()
       const issues = await linear.activeIssues(linkedIds)
-      dispatch({ type: 'LINEAR_SYNC', issues })
+      dispatch({ type: 'LINEAR_SYNC', issues, fetchedAt })
     })
   }
 
@@ -353,11 +357,11 @@ export function createServer(opts = {}) {
             return send(400, { error: 'unknown nudging action' })
           }
           case '/tasks': {
-            const map = { add: 'TASK_ADD', toggle: 'TASK_TOGGLE', remove: 'TASK_REMOVE', clear: 'TASK_CLEAR', clearDone: 'TASK_CLEAR_DONE' }
+            const map = { add: 'TASK_ADD', toggle: 'TASK_TOGGLE', status: 'TASK_STATUS', remove: 'TASK_REMOVE', clear: 'TASK_CLEAR', clearDone: 'TASK_CLEAR_DONE' }
             const type = map[body.action]
             if (!type) return send(400, { error: 'unknown task action' })
             return send(200, dispatch({
-              type, text: body.text, id: body.id, project: body.project,
+              type, text: body.text, id: body.id, project: body.project, status: body.status,
               linearId: linear && type === 'TASK_ADD' ? randomUUID() : undefined,
             }))
           }

@@ -72,13 +72,13 @@ export function countdown({ seconds = 10, onTick, onDone, schedule = setTimeout 
   }
 }
 
-export function renderTasks(el, tasks, { onToggle, onRemove } = {}) {
+export function renderTasks(el, tasks, { onToggle, onRemove, onStatus } = {}) {
   // Every page polls once a second. Rebuilding this list on each poll made a
   // just-clicked checkbox snap back to the daemon's not-yet-updated value, so a
   // click looked like it had done nothing. Only rebuild when the data actually
   // changed, which leaves the user's click visible until the real update lands.
   const signature = JSON.stringify((tasks ?? []).map(t =>
-    [t.id, t.text, t.done, t.linear?.identifier ?? null, Boolean(t.linearPending)]))
+    [t.id, t.text, t.done, Boolean(t.inProgress), t.linear?.identifier ?? null, Boolean(t.linearPending)]))
   if (el.dataset.taskSig === signature) return
   el.dataset.taskSig = signature
 
@@ -92,7 +92,7 @@ export function renderTasks(el, tasks, { onToggle, onRemove } = {}) {
   }
   for (const t of tasks) {
     const row = document.createElement('label')
-    row.className = 'task' + (t.done ? ' done' : '')
+    row.className = 'task' + (t.done ? ' done' : t.inProgress ? ' in-progress' : '')
 
     const box = document.createElement('input')
     box.type = 'checkbox'
@@ -105,6 +105,7 @@ export function renderTasks(el, tasks, { onToggle, onRemove } = {}) {
     row.append(box, text)
     const tag = linearTag(t)
     if (tag) row.append(tag)
+    if (onStatus) row.append(statusPicker(t, onStatus))
 
     if (onRemove) {
       const x = document.createElement('button')
@@ -117,6 +118,27 @@ export function renderTasks(el, tasks, { onToggle, onRemove } = {}) {
     }
     el.append(row)
   }
+}
+
+const STATUS_OPTIONS = [['todo', 'Todo'], ['in_progress', 'In progress'], ['done', 'Done']]
+
+// Todo / In progress / Done. The daemon decides what each one does; this only
+// reports the choice. Options are marked selected rather than setting .value,
+// which a select ignores before its options exist.
+function statusPicker(t, onStatus) {
+  const current = t.done ? 'done' : t.inProgress ? 'in_progress' : 'todo'
+  const select = document.createElement('select')
+  select.className = 'task-status'
+  select.title = 'status'
+  for (const [value, label] of STATUS_OPTIONS) {
+    const option = document.createElement('option')
+    option.value = value
+    option.textContent = label
+    option.selected = value === current
+    select.append(option)
+  }
+  select.addEventListener('change', () => onStatus(t.id, select.value))
+  return select
 }
 
 // The Linear identifier after a linked task, as a link to the issue. The url came

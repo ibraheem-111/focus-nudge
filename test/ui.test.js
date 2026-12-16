@@ -262,3 +262,37 @@ test('chosenProject maps the selection back to {id, name}', () => {
   assert.equal(chosenProject({ hidden: true, value: 'p1' }, projects), undefined)
   assert.equal(chosenProject({ hidden: false, value: 'gone' }, projects), undefined)
 })
+
+// The status picker: Todo / In progress / Done on each task.
+test('renderTasks shows a status picker set to each task\'s status, and reports a change', () => {
+  const el = makeTasksEl()
+  const calls = []
+  renderTasks(el, [
+    { id: 1, text: 'a', done: false },
+    { id: 2, text: 'b', done: false, inProgress: true },
+    { id: 3, text: 'c', done: true },
+  ], { onStatus: (id, status) => calls.push([id, status]) })
+  const pickers = walk(el).filter(n => n.tagName === 'select')
+  assert.equal(pickers.length, 3)
+  const options = pickers[0].children
+  assert.deepEqual(options.map(o => [o.value, o.textContent]), [['todo', 'Todo'], ['in_progress', 'In progress'], ['done', 'Done']])
+  const selected = p => p.children.find(o => o.selected)?.value
+  assert.deepEqual(pickers.map(selected), ['todo', 'in_progress', 'done'])
+  pickers[0].value = 'in_progress'
+  pickers[0].dispatch('change', { preventDefault() {} })
+  assert.deepEqual(calls, [[1, 'in_progress']])
+})
+
+test('renderTasks shows no status picker when onStatus is omitted', () => {
+  const el = makeTasksEl()
+  renderTasks(el, [{ id: 1, text: 'a', done: false }])
+  assert.equal(walk(el).some(n => n.tagName === 'select'), false)
+})
+
+test('an in-progress task is marked, and flipping it rebuilds the list', () => {
+  const el = makeTasksEl()
+  renderTasks(el, [{ id: 1, text: 'a', done: false, inProgress: false }])
+  renderTasks(el, [{ id: 1, text: 'a', done: false, inProgress: true }])
+  assert.equal(el.replaceChildrenCalls, 2)
+  assert.match(el.children[0].className, /\bin-progress\b/)
+})

@@ -1030,3 +1030,89 @@ test('LINEAR_SYNC never imports a Backlog issue it has not seen', () => {
   const { state } = reduce(initialState(), { type: 'LINEAR_SYNC', issues: [ISSUE('1', 'backlog')] }, T0, LIN)
   assert.deepEqual(state.tasks, [])
 })
+
+// ── Task status: Todo → In Progress → Done ─────────────────────────────────
+// A task can be marked in progress, and that moves its Linear ticket to In
+// Progress. Linear stays the source of truth for where a ticket sits, so a
+// ticket started or un-started in Linear is mirrored here too.
+const statusOf = t => (t.done ? 'done' : t.inProgress ? 'in_progress' : 'todo')
+const statusEffects = effects => effects.filter(e => e.type === 'linearSetStatus')
+
+test('TASK_STATUS in_progress marks the task and moves its issue to In Progress', () => {
+  const { state, effects } = reduce(linkedList(['a']), { type: 'TASK_STATUS', id: 1, status: 'in_progress' }, T0, LIN)
+  assert.equal(statusOf(state.tasks[0]), 'in_progress')
+  assert.deepEqual(statusEffects(effects), [{ type: 'linearSetStatus', issueId: '40', status: 'in_progress' }])
+})
+
+test('TASK_STATUS done ticks the task and logs it like a tick', () => {
+  let s = reduce(linkedList(['a']), { type: 'TASK_STATUS', id: 1, status: 'in_progress' }, T0, LIN).state
+  const { state, effects } = reduce(s, { type: 'TASK_STATUS', id: 1, status: 'done' }, T0, LIN)
+  assert.equal(statusOf(state.tasks[0]), 'done')
+  assert.equal(state.tasks[0].inProgress, false)
+  assert.deepEqual(statusEffects(effects), [{ type: 'linearSetStatus', issueId: '40', status: 'done' }])
+  assert.ok(effects.some(e => e.event === 'task_done'))
+})
+
+test('TASK_STATUS todo reopens a done task', () => {
+  let s = reduce(linkedList(['a']), { type: 'TASK_TOGGLE', id: 1 }, T0, LIN).state
+  const { state, effects } = reduce(s, { type: 'TASK_STATUS', id: 1, status: 'todo' }, T0, LIN)
+  assert.equal(statusOf(state.tasks[0]), 'todo')
+  assert.deepEqual(statusEffects(effects), [{ type: 'linearSetStatus', issueId: '40', status: 'todo' }])
+})
+
+test('TASK_STATUS on an unlinked task changes it and asks Linear for nothing', () => {
+  const s = reduce(initialState(), { type: 'TASK_ADD', text: 'local' }, T0, CFG).state
+  const { state, effects } = reduce(s, { type: 'TASK_STATUS', id: 1, status: 'in_progress' }, T0, CFG)
+  assert.equal(statusOf(state.tasks[0]), 'in_progress')
+  assert.deepEqual(statusEffects(effects), [])
+})
+
+test('TASK_STATUS ignores an unknown task, an unknown status, and no change', () => {
+  const s = linkedList(['a'])
+  for (const action of [
+    { type: 'TASK_STATUS', id: 9, status: 'done' },
+    { type: 'TASK_STATUS', id: 1, status: 'started' },
+    { type: 'TASK_STATUS', id: 1, status: 'todo' },
+  ]) {
+    const out = reduce(s, action, T0, LIN)
+    assert.equal(out.state, s, JSON.stringify(action))
+    assert.deepEqual(out.effects, [])
+  }
+})
+
+test('ticking or unticking an in-progress task leaves it not in progress', () => {
+  let s = reduce(linkedList(['a']), { type: 'TASK_STATUS', id: 1, status: 'in_progress' }, T0, LIN).state
+  s = reduce(s, { type: 'TASK_TOGGLE', id: 1 }, T0, LIN).state
+  assert.equal(statusOf(s.tasks[0]), 'done')
+  assert.equal(s.tasks[0].inProgress, false)
+  s = reduce(s, { type: 'TASK_TOGGLE', id: 1 }, T0, LIN).state
+  assert.equal(statusOf(s.tasks[0]), 'todo')
+})
+
+test('LINEAR_SYNC mirrors a ticket started or un-started in Linear', () => {
+  let s = reduce(linkedList(['a']), { type: 'LINEAR_SYNC', issues: [ISSUE('40', 'started')], fetchedAt: T0 + 1000 }, T0 + 2000, LIN).state
+  assert.equal(statusOf(s.tasks[0]), 'in_progress')
+  s = reduce(s, { type: 'LINEAR_SYNC', issues: [ISSUE('40', 'unstarted')], fetchedAt: T0 + 3000 }, T0 + 4000, LIN).state
+  assert.equal(statusOf(s.tasks[0]), 'todo')
+})
+
+test('LINEAR_SYNC imports a started issue as in progress', () => {
+  const s = reduce(initialState(), { type: 'LINEAR_SYNC', issues: [ISSUE('17', 'started'), ISSUE('43', 'unstarted')] }, T0, LIN).state
+  assert.deepEqual(s.tasks.map(statusOf), ['in_progress', 'todo'])
+})
+
+// The sync's fetch can be in flight when the user clicks. Its answer predates
+// the click, so it must not undo it; the next sync sees the new Linear state.
+test('a sync fetched before a status click does not undo the click', () => {
+  let s = reduce(linkedList(['a']), { type: 'TASK_STATUS', id: 1, status: 'in_progress' }, T0 + 5000, LIN).state
+  s = reduce(s, { type: 'LINEAR_SYNC', issues: [ISSUE('40', 'unstarted')], fetchedAt: T0 + 4000 }, T0 + 6000, LIN).state
+  assert.equal(statusOf(s.tasks[0]), 'in_progress')
+  s = reduce(s, { type: 'LINEAR_SYNC', issues: [ISSUE('40', 'unstarted')], fetchedAt: T0 + 7000 }, T0 + 8000, LIN).state
+  assert.equal(statusOf(s.tasks[0]), 'todo')
+})
+
+test('LINEAR_SYNC never moves a ticked task back to in progress', () => {
+  let s = reduce(linkedList(['a']), { type: 'TASK_TOGGLE', id: 1 }, T0, LIN).state
+  s = reduce(s, { type: 'LINEAR_SYNC', issues: [ISSUE('40', 'started')], fetchedAt: T0 + 1000 }, T0 + 2000, LIN).state
+  assert.equal(statusOf(s.tasks[0]), 'done')
+})
