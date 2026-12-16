@@ -116,10 +116,10 @@ el('break').addEventListener('click', async () => {
 el('drain').addEventListener('click', async () => {
   render(await refreshWith(queueDrain()), false)
 })
-// An empty data-hours is "until I turn it back on".
-for (const button of document.querySelectorAll('[data-hours]')) {
+// An empty data-minutes is "until I turn it back on".
+for (const button of document.querySelectorAll('[data-minutes]')) {
   button.addEventListener('click', async () => {
-    const hours = button.dataset.hours === '' ? null : Number(button.dataset.hours)
+    const hours = button.dataset.minutes === '' ? null : Number(button.dataset.minutes) / 60
     render(await refreshWith(nudgingOff(hours)), false)
   })
 }

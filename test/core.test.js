@@ -607,6 +607,19 @@ test('NUDGE_OFF accepts fractional hours and rejects nonsense', () => {
   }
 })
 
+test('a pause shorter than an hour is announced in minutes', () => {
+  const { state, effects } = reduce(initialState(), { type: 'NUDGE_OFF', hours: 5 / 60 }, T0, CFG)
+  assert.equal(state.nudgeOffUntil, T0 + 5 * MIN)
+  const note = effects.find(e => e.type === 'notify')
+  assert.equal(note.body, 'Back on in 5 minutes. Your timer is unaffected.')
+})
+
+test('a pause of an hour or more is still announced in hours', () => {
+  const body = hours => reduce(initialState(), { type: 'NUDGE_OFF', hours }, T0, CFG).effects.find(e => e.type === 'notify').body
+  assert.equal(body(1), 'Back on in 1 hour. Your timer is unaffected.')
+  assert.equal(body(2), 'Back on in 2 hours. Your timer is unaffected.')
+})
+
 test('NUDGE_OFF indefinite stays off until NUDGE_ON', () => {
   let s = reduce(initialState(), { type: 'NUDGE_OFF', indefinite: true }, T0, CFG).state
   assert.equal(s.nudgeOffIndefinite, true)

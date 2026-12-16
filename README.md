@@ -71,7 +71,7 @@ click "Load unpacked", and select the `extension/` directory.
 Phases never advance on their own: an expired block waits for you.
 
 **Nudging and the timer are two independent switches.** Nudging is on unless
-you switch it off (`focus off`, or the popup's Off 1h / 2h / 4h / Until I turn
+you switch it off (`focus off`, or the popup's Off 5 min / 15 min / 30 min / 1 hour / 2 hours / 4 hours / Until I turn
 it on), in every phase — work, breaks, idle. Switching it off never touches the
 timer: a running work block keeps running, so the pomodoro still works while
 YouTube plays music in the background. And the timer never changes whether a

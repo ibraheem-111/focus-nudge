@@ -68,6 +68,15 @@ function enter(state, phase, now, config) {
   }
 }
 
+// "5 minutes" under an hour, "1 hour" / "1.5 hours" from there up.
+function pauseLength(hours) {
+  if (hours < 1) {
+    const m = Math.round(hours * 60)
+    return `${m} minute${m === 1 ? '' : 's'}`
+  }
+  return `${hours} hour${hours === 1 ? '' : 's'}`
+}
+
 function minutes(ms) {
   return Math.round(ms / MIN)
 }
@@ -171,7 +180,7 @@ export function reduce(state, action, now, config) {
         title: 'Nudging off',
         body: indefinite
           ? 'Until you turn it back on. Your timer is unaffected.'
-          : `Back on in ${hours} hour${hours === 1 ? '' : 's'}. Your timer is unaffected.`,
+          : `Back on in ${pauseLength(hours)}. Your timer is unaffected.`,
       })
       effects.push({
         type: 'log',
