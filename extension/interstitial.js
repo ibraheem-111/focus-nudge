@@ -18,6 +18,7 @@ const el = {
   save: document.getElementById('save'),
   continue: document.getElementById('continue'),
   down: document.getElementById('down'),
+  clearDone: document.getElementById('clear-done'),
 }
 
 let released = false
@@ -76,6 +77,7 @@ function render(view, down) {
   if (down || !view) {
     el.phase.textContent = 'no daemon'
     el.clock.textContent = 'take the pause anyway'
+    el.clearDone.hidden = true
     renderTasks(el.tasks, [])
     return
   }
@@ -100,6 +102,7 @@ function render(view, down) {
   // Interactive, not decorative. A checkbox that visibly reverts on the next
   // poll reads as broken, and ticking off something you just finished is a
   // reasonable thing to want here.
+  el.clearDone.hidden = !view.tasks.some(t => t.done)
   renderTasks(el.tasks, view.tasks, {
     onToggle: async id => {
       const v = await task('toggle', { id })
@@ -107,6 +110,12 @@ function render(view, down) {
     },
   })
 }
+
+// Only ticked tasks go: they are already Done in Linear, so nothing disagrees.
+el.clearDone.addEventListener('click', async () => {
+  const v = await task('clearDone')
+  if (!isDown(v)) render(v, false)
+})
 
 async function poll() {
   const v = await getState()

@@ -102,3 +102,4 @@ Nobody has checked these. Do not assume they work.
 | 54 | Insights "shown" and "turned back" | after a nudge and a Back to work, the funnel counts both |
 | 55 | Insights in a narrow window | no chart overflows its card. Only 980px and 1280px were checked, in a preview browser against a stub of real data |
 | 56 | Short nudging pauses | the popup and dashboard show Off 5 min / 15 min / 30 min before the hour options, the row wraps without overflowing the popup, and Off 5 min lets YouTube through for 5 minutes, then nudges again with no sound |
+| 57 | Clear done on the pause screen | with a ticked task, the pause screen shows Clear done under the tasks; clicking it removes only the ticked tasks, and Linear is unchanged (they stay Done) |

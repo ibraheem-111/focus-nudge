@@ -15,3 +15,16 @@ for (const page of ['popup.html', 'dashboard.html']) {
     assert.deepEqual(offered(page), ['5', '15', '30', '60', '120', '240', ''])
   })
 }
+
+// "Clear done" removes only ticked tasks, which are already Done in Linear, so
+// it can never make this list disagree with Linear. Every task list offers it.
+const read = file => fs.readFileSync(new URL(`../extension/${file}`, import.meta.url), 'utf8')
+
+for (const page of ['popup', 'dashboard', 'interstitial']) {
+  test(`${page} has a Clear done button wired to clearDone`, () => {
+    assert.match(read(`${page}.html`), /<button[^>]*id="clear-done"[^>]*hidden[^>]*>Clear done<\/button>/)
+    const js = read(`${page}.js`)
+    assert.match(js, /getElementById\('clear-done'\)|el\('clear-done'\)/)
+    assert.match(js, /task\('clearDone'\)/)
+  })
+}
